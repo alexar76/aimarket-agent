@@ -2,10 +2,34 @@
 
 <!-- aicom-readme-badges -->
 <p align="center">
-  <a href="https://github.com/alexar76/aimarket-agent/actions/workflows/ci.yml"><img src="https://github.com/alexar76/aimarket-agent/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://raw.githubusercontent.com/alexar76/aimarket-agent/refs/heads/main/docs/badges/coverage.svg"><img src="https://raw.githubusercontent.com/alexar76/aimarket-agent/refs/heads/main/docs/badges/coverage.svg" alt="Test coverage" /></a>
-  <a href="https://github.com/alexar76/aimarket-agent/blob/main/LICENSE"><img src="https://raw.githubusercontent.com/alexar76/aimarket-agent/refs/heads/main/docs/badges/license.svg" alt="License: Apache-2.0" /></a>
+  <a href="https://github.com/alexar76/aimarket-agent/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-github%20actions-blue" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" /></a>
+  <a href="https://pypi.org/project/aimarket-agent/"><img src="https://img.shields.io/pypi/v/aimarket-agent" alt="PyPI" /></a>
 </p>
+
+## What is new in 2.2.0
+
+**Receipts are verified against the key that signed them.** A hub is a broker: when it routes
+an invoke to a federated provider, what comes back carries the *provider's* Ed25519 signature,
+not the hub's. Up to and including 2.1.2 this SDK held one key — the hub's — and used it for
+every receipt, so it answered `invalid-signature` for 42 of the 47 capabilities on
+`modelmarket.dev`, on receipts that were perfectly valid. Keys are now resolved per origin and
+cached.
+
+**The v2 canonical is understood.** The hub signs a *rejection* receipt at canonical v2, which
+binds the evidence a rejection is argued from (`reason`, `verify_score`, `trace_id`,
+`refunded`, `channel_id`) — on a rejection every v1 field is a constant, so v1 authenticated
+nothing about why the buyer's money came back. 2.1.x computed only v1 and therefore rejected
+every v2 receipt: exactly the ones a buyer most wants to check.
+
+**The signing-key fetch cannot be steered.** The `.well-known` lookup drops the fragment and
+query (a `source_hub` of `http://host/_cluster/health#` used to produce a literal
+`GET /_cluster/health`), accepts only `http`/`https`, strips credentials from the URL, and does
+not follow redirects.
+
+`verify_receipt(receipt)` still takes one argument, so 2.1.x callers are unaffected — they
+simply keep asking about the hub, which for a hub-served capability is the right question.
+
 <!-- /aicom-readme-badges -->
 
 <!-- aicom-mirror-notice -->
