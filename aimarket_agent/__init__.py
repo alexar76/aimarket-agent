@@ -35,7 +35,8 @@ against an Ed25519 key from /.well-known (enabled by default).
 
 Usage:
     pip install aimarket-agent
-    aimarket-agent run "translate spec to 5 languages" --budget 3.00
+    aimarket-agent invoke gaia.gateway/gaia.weather.read@v1 --base-url https://modelmarket.dev \
+        --source-hub https://iot.modelmarket.dev --sandbox-visitor my-first-agent-01 --input '{"city":"Berlin"}'
 """
 
 from aimarket_agent.a2a import A2AClient, A2AError
@@ -83,4 +84,4 @@ __all__ = [
     "unsigned_receipt_fields",
     "__version__",
 ]
-__version__ = "2.6.2"
+__version__ = "2.6.3"

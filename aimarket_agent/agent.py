@@ -43,9 +43,11 @@ class AIMarketAgent:
     """Reference consumer for AIMarket Protocol v2.
 
     Usage:
-        agent = AIMarketAgent(base_url="https://hub.example.com", budget=3.00)
-        result = agent.run("translate spec to 5 langs + legal review")
-        print(result["bill_of_materials"])
+        agent = AIMarketAgent(base_url="https://modelmarket.dev", sandbox_visitor="my-first-agent-01")
+        result = agent.invoke_single(
+            "gaia.gateway", "gaia.weather.read@v1", {"city": "Berlin"},
+            source_hub="https://iot.modelmarket.dev")
+        print(result["output"]["reading"]["values"])
     """
 
     def __init__(

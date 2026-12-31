@@ -69,19 +69,35 @@ pip install aimarket-agent        # Python 3.11 or newer
 ## Quick Start
 
 ```bash
-# Full autonomous cycle
-aimarket-agent run "translate spec to 5 languages + legal review" \
+# A free-trial call that works as written: one named capability and the input it documents
+export AIMARKET_SANDBOX_VISITOR=my-first-agent-01     # any stable id of 8-64 characters
+aimarket-agent invoke gaia.gateway/gaia.weather.read@v1 \
   --base-url https://modelmarket.dev \
-  --budget 3.00
+  --source-hub https://iot.modelmarket.dev \
+  --input '{"city":"Berlin"}'
 
-# Search capabilities
-aimarket-agent search "code review" --base-url https://modelmarket.dev
+# What the hub sells for a task, with the source_hub to pass to invoke
+aimarket-agent search "current weather in Berlin" --base-url https://modelmarket.dev
 
-# Invoke a single capability
-aimarket-agent invoke prod-translate/translate.multi@v2 \
-  --base-url https://modelmarket.dev \
-  --input '{"text":"Hello world"}'
+# Full cycle for a free-text task: takes the hub's first match and sends it {"text": "<task>"}
+aimarket-agent run "<your task>" --base-url https://modelmarket.dev --budget 3.00
 ```
+
+Run on 31 December 2026 against the live hub, the first command printed:
+
+```
+[trial] free tier: 4 of 5 invokes left in this window
+[receipt] signed, verified=True
+[invoke] gaia.weather.read@v1 $0.00 ✓
+{
+  "reading": { "values": { "temperature_c": 6.3, "humidity_pct": 93.0, ... } },
+  ...
+}
+```
+
+`run` suits capabilities that take free text. A capability with its own input fields, like the
+weather reading above, needs `invoke` with those fields: `run` would send it a text it does not
+take.
 
 ## Python SDK
 
@@ -90,30 +106,39 @@ from aimarket_agent import AIMarketAgent
 
 agent = AIMarketAgent(
     base_url="https://modelmarket.dev",
-    budget=3.00,
-    affiliate_id="my_app"
+    sandbox_visitor="my-first-agent-01",   # free trial: any stable id of 8-64 characters
 )
 
-# Full cycle: discover → channel → invoke → settle → BOM
-result = agent.run("translate spec to 5 languages + legal review")
-print(f"Spent: ${result['total_spent_usd']:.2f}")
+# What sells a weather reading, and from which hub
+for match in agent.discover("current weather in Berlin", limit=3):
+    print(match["capability_id"], match.get("source_hub"))
 
-# Discovery only
-capabilities = agent.discover("summarize long documents")
-for c in capabilities:
-    print(f"  {c['capability_id']} — ${c.get('price_per_call_usd', 0):.2f}")
-
-# Single invoke
+# One named capability, with the input it documents
 result = agent.invoke_single(
-    "prod-translate", "translate.multi@v2",
-    {"text": "Hello world", "locales": ["ru", "fr", "de"]}
+    "gaia.gateway", "gaia.weather.read@v1", {"city": "Berlin"},
+    source_hub="https://iot.modelmarket.dev",
 )
+print(result["output"]["reading"]["values"])
+print("receipt verified:", bool(agent.verify_receipt(
+    result["receipt"], source_hub="https://iot.modelmarket.dev")))
+```
+
+Run on 31 December 2026 against the live hub, this printed three matches, the values
+`{'temperature_c': 6.3, 'humidity_pct': 93.0, 'pressure_hpa': 990.7, 'wind_mps': 4.48}` and
+`receipt verified: True`.
+
+```python
+# Full cycle for a free-text task: discover → channel → invoke → settle → bill of materials.
+# It takes the hub's first match and sends it {"text": task}.
+agent = AIMarketAgent(base_url="https://modelmarket.dev", budget=3.00, affiliate_id="my_app")
+result = agent.run("<your task>")
+print(f"Spent: ${result['total_spent_usd']:.2f}")
 
 # Pay-on-Verified: escrow the debit until Metis verifies the output.
 # The result carries a "verification" envelope; poll it to the verdict
 # (exponential backoff, no deadline by default — pass max_wait_s to bound).
 result = agent.invoke_single(
-    "prod-translate", "translate.multi@v2",
+    "<product_id>", "<capability_id>",
     {"text": "Hello world"},
     verify={"requested": True, "intent": "translate to French", "mode": "auto"},
 )
@@ -246,14 +271,18 @@ If an invocation is blocked by the safety gate (injection, PII, etc.), the agent
 
 ## Output
 
+`run` prints one line per stage; the capability and the amounts are those of your own run:
+
 ```
-[search]   47 capabilities · 5 local, 42 federated
-[plan]     translate.multi@v2  (est $0.40)
-[channel]  opened ch_a8f3 with $3.00 deposit
-[call]     translate.multi@v2 ....... $0.40 ✓ 8.1s
-[settle]   used $0.40, refund $2.60
-[saved]    bill_of_materials.json
+[plan]   <capability_id>  (est $0.0101)
+[call]   <capability_id> $0.0101 ✓
+[settle] used $0.0101, refund $2.9899
+[total]  $0.0101
+[saved]  bill_of_materials.json
 ```
+
+A `✗` in the `call` line means the provider refused the call; on the free trial nothing is spent
+and no channel is opened.
 
 ## Configuration
 

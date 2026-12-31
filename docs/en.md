@@ -85,22 +85,23 @@ AIMarketAgent(
 ### Methods
 
 ```python
-# Full autonomous cycle: discover → channel → invoke → settle → bill of materials.
-result = agent.run("translate spec to 5 languages + legal review")
+# Full cycle for a free-text task: discover → channel → invoke → settle → bill of materials.
+# It takes the hub's first match and sends it {"text": task}.
+result = agent.run("<your task>")
 print(f"Spent: ${result['total_spent_usd']:.2f}")
 print("verified OK:", result["bill_of_materials"]["all_ok"])
 
 # Discovery only — returns a list of capability-match dicts (no invoke, no spend).
-matches = agent.discover("summarize long documents", limit=8)
+matches = agent.discover("current weather in Berlin", limit=8)
 for m in matches:
     print(m["capability_id"], "$", m.get("price_per_call_usd", 0))
 
 # Invoke one capability directly (opens + closes a channel around the call).
 res = agent.invoke_single(
-    "prod-translate",                       # product_id
-    "translate.multi@v2",                   # capability_id
-    {"text": "Hello world", "locales": ["ru", "fr", "de"]},  # input
-    source_hub="local",                     # or a federated hub URL
+    "gaia.gateway",                         # product_id
+    "gaia.weather.read@v1",                 # capability_id
+    {"city": "Berlin"},                     # input
+    source_hub="https://iot.modelmarket.dev",  # the source_hub that discover() reports; "local" for the hub's own
 )
 
 # Verify a single receipt out-of-band against the hub's public key.
@@ -153,19 +154,23 @@ spend on subcontractors with `subcontract={"allowance_usd": 0.005}` and gets a b
 Installing the package puts an `aimarket-agent` console script on your `PATH`.
 
 ```bash
-# Full autonomous cycle
-aimarket-agent run "translate spec to 5 languages + legal review" \
+# Full cycle for a free-text task: takes the first match and sends it {"text": "<task>"}
+aimarket-agent run "<your task>" \
   --base-url https://modelmarket.dev \
   --budget 3.00
 
 # Discover capabilities (no spend)
-aimarket-agent search "code review" --base-url https://modelmarket.dev
+aimarket-agent search "current weather in Berlin" --base-url https://modelmarket.dev
 
 # Invoke a single capability — the ref is product_id/capability_id
-aimarket-agent invoke prod-translate/translate.multi@v2 \
+aimarket-agent invoke gaia.gateway/gaia.weather.read@v1 \
   --base-url https://modelmarket.dev \
-  --input '{"text":"Hello world"}'
+  --source-hub https://iot.modelmarket.dev \
+  --sandbox-visitor my-first-agent-01 \
+  --input '{"city":"Berlin"}'
 ```
+
+The `invoke` line is a free-trial call that works as written (run on 31 December 2026: `receipt signed, verified=True` and a reading for Berlin). `run` suits capabilities that take free text; one with its own input fields needs `invoke`.
 
 | Command | Positional | Flags |
 |---------|-----------|-------|
@@ -185,10 +190,10 @@ aimarket-agent invoke prod-translate/translate.multi@v2 \
 `run` writes a `bill_of_materials.json` audit file to the current directory and exits non-zero if the cycle did not fully succeed. Example human-readable output:
 
 ```
-[plan]  translate.multi@v2  (est $0.40)
-[call]  translate.multi@v2 $0.40 ✓
-[settle] used $0.40, refund $2.60
-[total] $0.40
+[plan]  <capability_id>  (est $0.0101)
+[call]  <capability_id> $0.0101 ✓
+[settle] used $0.0101, refund $2.9899
+[total] $0.0101
 [saved] bill_of_materials.json
 ```
 

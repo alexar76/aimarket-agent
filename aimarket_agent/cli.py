@@ -2,9 +2,10 @@
 """AIMarket Agent CLI — pip-installable reference consumer.
 
 Usage:
-    aimarket-agent run "translate spec to 5 langs" --budget 3.00
-    aimarket-agent search "legal review"
-    aimarket-agent invoke prod-xxx/translate.multi@v2 --input '{"text":"hello"}'
+    aimarket-agent search "current weather in Berlin" --base-url https://modelmarket.dev
+    aimarket-agent invoke gaia.gateway/gaia.weather.read@v1 --base-url https://modelmarket.dev \
+        --source-hub https://iot.modelmarket.dev --sandbox-visitor my-first-agent-01 --input '{"city":"Berlin"}'
+    aimarket-agent run "<a task in free text>" --base-url https://modelmarket.dev --budget 3.00
 """
 
 from __future__ import annotations
@@ -35,8 +36,11 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command")
 
     # run
-    run_p = sub.add_parser("run", help="Execute full autonomous cycle")
-    run_p.add_argument("task", nargs="?", default="translate spec to 5 langs + legal review")
+    run_p = sub.add_parser(
+        "run", help="Full cycle for a free-text task: the hub's first match gets {\"text\": task}")
+    # No default task. The old default named a translation job no hub sells, so a bare `run` spent a
+    # free-trial call on whatever matched those words.
+    run_p.add_argument("task", help="the task in free text; a capability with its own input fields needs `invoke`")
     run_p.add_argument("--base-url", default="http://127.0.0.1:9083")
     run_p.add_argument("--budget", type=float, default=3.0)
     run_p.add_argument("--affiliate", default="")

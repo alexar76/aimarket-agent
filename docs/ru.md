@@ -85,22 +85,23 @@ AIMarketAgent(
 ### Методы
 
 ```python
-# Полный автономный цикл: discover → channel → invoke → settle → bill of materials.
-result = agent.run("translate spec to 5 languages + legal review")
+# Полный цикл для задачи свободным текстом: discover → channel → invoke → settle → bill of materials.
+# Берёт первое совпадение hub и отправляет ему {"text": task}.
+result = agent.run("<your task>")
 print(f"Spent: ${result['total_spent_usd']:.2f}")
 print("verified OK:", result["bill_of_materials"]["all_ok"])
 
 # Только discovery — возвращает список dict'ов с совпавшими capabilities (без invoke, без трат).
-matches = agent.discover("summarize long documents", limit=8)
+matches = agent.discover("current weather in Berlin", limit=8)
 for m in matches:
     print(m["capability_id"], "$", m.get("price_per_call_usd", 0))
 
 # Прямой вызов одного capability (открывает + закрывает канал вокруг вызова).
 res = agent.invoke_single(
-    "prod-translate",                       # product_id
-    "translate.multi@v2",                   # capability_id
-    {"text": "Hello world", "locales": ["ru", "fr", "de"]},  # input
-    source_hub="local",                     # или URL федеративного hub
+    "gaia.gateway",                         # product_id
+    "gaia.weather.read@v1",                 # capability_id
+    {"city": "Berlin"},                     # input
+    source_hub="https://iot.modelmarket.dev",  # source_hub из ответа discover(); "local" для собственных capability hub
 )
 
 # Проверить один receipt вне основного потока по публичному ключу hub.
@@ -154,19 +155,23 @@ client.invoke_single("gaia.gateway", "gaia.weather.read@v1", {"latitude": 60.17,
 Установка пакета добавляет консольный скрипт `aimarket-agent` в ваш `PATH`.
 
 ```bash
-# Полный автономный цикл
-aimarket-agent run "translate spec to 5 languages + legal review" \
+# Полный цикл для задачи свободным текстом: берёт первое совпадение и отправляет ему {"text": "<task>"}
+aimarket-agent run "<your task>" \
   --base-url https://modelmarket.dev \
   --budget 3.00
 
 # Найти capabilities (без трат)
-aimarket-agent search "code review" --base-url https://modelmarket.dev
+aimarket-agent search "current weather in Berlin" --base-url https://modelmarket.dev
 
 # Вызвать один capability — ref имеет вид product_id/capability_id
-aimarket-agent invoke prod-translate/translate.multi@v2 \
+aimarket-agent invoke gaia.gateway/gaia.weather.read@v1 \
   --base-url https://modelmarket.dev \
-  --input '{"text":"Hello world"}'
+  --source-hub https://iot.modelmarket.dev \
+  --sandbox-visitor my-first-agent-01 \
+  --input '{"city":"Berlin"}'
 ```
+
+Строка `invoke` — бесплатный пробный вызов, который работает как написано (запущен 31 декабря 2026 года: `receipt signed, verified=True` и показание для Берлина). `run` подходит для capability, принимающих свободный текст; capability со своими полями ввода вызывается через `invoke`.
 
 | Команда | Позиционный аргумент | Флаги |
 |---------|-----------|-------|
@@ -186,10 +191,10 @@ aimarket-agent invoke prod-translate/translate.multi@v2 \
 `run` записывает в текущую директорию аудит-файл `bill_of_materials.json` и завершается с ненулевым кодом, если цикл не отработал полностью. Пример человекочитаемого вывода:
 
 ```
-[plan]  translate.multi@v2  (est $0.40)
-[call]  translate.multi@v2 $0.40 ✓
-[settle] used $0.40, refund $2.60
-[total] $0.40
+[plan]  <capability_id>  (est $0.0101)
+[call]  <capability_id> $0.0101 ✓
+[settle] used $0.0101, refund $2.9899
+[total] $0.0101
 [saved] bill_of_materials.json
 ```
 
