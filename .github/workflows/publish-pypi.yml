@@ -3,7 +3,7 @@ name: Publish to PyPI
 # Publishes aimarket-agent to PyPI via **Trusted Publishing (OIDC)** — no API token stored.
 # One-time setup: PyPI → project aimarket-agent → Manage → Publishing → add a GitHub Actions
 # trusted publisher: owner alexar76, repository aimarket-agent, workflow filename
-# publish-pypi.yml (leave "Environment name" blank to match this workflow).
+# publish-pypi.yml, environment name release.
 
 on:
   release:
